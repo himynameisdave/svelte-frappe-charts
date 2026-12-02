@@ -26,7 +26,8 @@
   },
   "files": [
     "dist",
-    "!dist/**/*.test.*"
+    "!dist/**/*.test.*",
+    "!dist/**/testUtils.*"
   ],
   "type": "module",
   "sideEffects": [
@@ -54,10 +55,10 @@
     "lint": "oxlint -c oxlint.config.ts --deny-warnings --report-unused-disable-directives --type-aware --tsconfig ./tsconfig.json",
     "lint:fix": "oxlint -c oxlint.config.ts --fix --deny-warnings --report-unused-disable-directives --type-aware --tsconfig ./tsconfig.json",
     "prepare": "husky",
-    "test": "vitest run",
+    "test": "vitest run --project node --project browser",
     "test:package": "bun scripts/test-package.ts",
     "test:unit": "vitest run --project node",
-    "test:watch": "vitest"
+    "test:watch": "vitest --project node --project browser"
   },
   "dependencies": {
     "frappe-charts": "^2.3.0"

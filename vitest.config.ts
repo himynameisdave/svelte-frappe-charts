@@ -7,6 +7,14 @@ import viteConfig from './vite.config.ts';
 // e.g. in a sandbox with a pre-installed browser. Unset, Playwright uses its own build.
 const executablePath = process.env.CHROMIUM_EXECUTABLE_PATH;
 
+const browser = {
+  enabled: true,
+  headless: true,
+  provider: playwright({ launchOptions: executablePath ? { executablePath } : {} }),
+  instances: [{ browser: 'chromium' as const }],
+  screenshotFailures: false,
+};
+
 export default mergeConfig(
   viteConfig,
   defineConfig({
@@ -27,13 +35,16 @@ export default mergeConfig(
           test: {
             name: 'browser',
             include: ['src/**/*.svelte.test.ts'],
-            browser: {
-              enabled: true,
-              headless: true,
-              provider: playwright({ launchOptions: executablePath ? { executablePath } : {} }),
-              instances: [{ browser: 'chromium' }],
-              screenshotFailures: false,
-            },
+            browser,
+          },
+        },
+        {
+          extends: true,
+          // The built bundle, not the source. `bun run test:package` runs this after a build.
+          test: {
+            name: 'compiled',
+            include: ['tests/compiled/**/*.svelte.test.ts'],
+            browser,
           },
         },
       ],
