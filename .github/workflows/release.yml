@@ -1,23 +1,15 @@
 name: Release
 
-# Prepares a version bump for a pull request, then publishes the merged version on demand.
+# Bumps the version, tags it, publishes to npm and creates the GitHub release.
 #
-# Publishing uses npm trusted publishing (OIDC): no token is stored in this repository. It has to be
-# enabled once on npmjs.com, under the package's settings, for this repository and this workflow file.
+# npm trusted publishing (OIDC) must be enabled for this workflow on npmjs.com.
+# RELEASE_TOKEN is used for the Git push to protected main.
 
 on:
   workflow_dispatch:
     inputs:
-      mode:
-        description: Prepare a release branch or publish the merged version
-        type: choice
-        required: true
-        default: prepare
-        options:
-          - prepare
-          - publish
       bump:
-        description: Version bump type (prepare mode)
+        description: Version bump type
         type: choice
         required: true
         default: patch
@@ -25,10 +17,6 @@ on:
           - patch
           - minor
           - major
-      version:
-        description: Exact package version, without a v prefix (publish mode)
-        type: string
-        required: false
 
 concurrency:
   group: npm-release
@@ -38,16 +26,44 @@ permissions:
 
 jobs:
   prepare:
-    if: github.ref == 'refs/heads/main' && inputs.mode == 'prepare'
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
     steps:
+      - name: Require main
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "Run Release from main." >&2
+          exit 1
+
+      - name: Require the release token
+        env:
+          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          if [[ -z "$RELEASE_TOKEN" ]]; then
+            echo "Add the repository's RELEASE_TOKEN Actions secret before running Release." >&2
+            exit 1
+          fi
+
+      # The admin-owned token allows the version commit through the same classic branch protection
+      # used in oxlint-config. The built-in Actions token cannot push through the required checks.
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.RELEASE_TOKEN }}
 
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.4.4
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+
+      - run: bun install --frozen-lockfile
+
+      - name: Install Playwright Chromium
+        run: bunx playwright install --with-deps chromium
 
       - name: Bump version
         id: version
@@ -75,63 +91,7 @@ jobs:
           await Bun.write(f, JSON.stringify(pkg, null, 2) + '\n');
           "
 
-      - name: Push release branch
-        env:
-          TAG: ${{ steps.version.outputs.tag }}
-        run: |
-          BRANCH="release/${TAG}"
-          git switch -c "$BRANCH"
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add package.json
-          git commit -m "🔖 Release ${TAG}"
-          git push origin "HEAD:refs/heads/${BRANCH}"
-          printf '[Open the release pull request](%s/%s/compare/main...%s?expand=1)\n' \
-            "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$BRANCH" >> "$GITHUB_STEP_SUMMARY"
-
-  tag:
-    if: github.ref == 'refs/heads/main' && inputs.mode == 'publish'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    outputs:
-      tag: ${{ steps.version.outputs.tag }}
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: 1.4.4
-
-      - name: Check the version on main
-        id: version
-        env:
-          VERSION: ${{ inputs.version }}
-        run: |
-          if [[ ! "$VERSION" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
-            echo "Enter the exact package version, such as 3.0.0." >&2
-            exit 1
-          fi
-
-          CURRENT=$(bun -e "console.log((await Bun.file('package.json').json()).version)")
-          if [[ "$VERSION" != "$CURRENT" ]]; then
-            echo "Requested version $VERSION does not match $CURRENT on main." >&2
-            exit 1
-          fi
-          echo "tag=v$VERSION" >> "$GITHUB_OUTPUT"
-
-      - uses: actions/setup-node@v5
-        with:
-          node-version: 24
-
-      - run: bun install --frozen-lockfile
-
-      - name: Install Playwright Chromium
-        run: bunx playwright install --with-deps chromium
-
-      # Verify the exact revision being tagged, including any changes merged after the bump PR.
+      # Nothing is committed, tagged or published unless the whole verify loop passes.
       - run: bunx svelte-kit sync
       - run: bun run lint
       - run: bun run format:check
@@ -140,26 +100,19 @@ jobs:
       - run: bun run build
       - run: bun run test:package
 
-      - name: Tag the verified commit
+      - name: Push the version commit and tag
         env:
           TAG: ${{ steps.version.outputs.tag }}
         run: |
-          REF="refs/tags/${TAG}"
-          if git show-ref --verify --quiet "$REF"; then
-            if [[ "$(git rev-parse "${REF}^{commit}")" != "$(git rev-parse HEAD)" ]]; then
-              echo "Tag $TAG already points to a different commit." >&2
-              exit 1
-            fi
-            exit 0
-          fi
-
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add package.json
+          git commit -m "🔖 Release ${TAG}"
           git tag -a "${TAG}" -m "${TAG}"
-          git push origin "$REF"
+          git push --atomic origin HEAD:refs/heads/main "refs/tags/${TAG}"
 
   publish:
-    needs: tag
+    needs: prepare
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -168,7 +121,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: refs/tags/${{ needs.tag.outputs.tag }}
+          ref: refs/tags/${{ needs.prepare.outputs.tag }}
           persist-credentials: false
 
       - uses: oven-sh/setup-bun@v2
@@ -188,7 +141,7 @@ jobs:
         run: npm publish --provenance --access public
 
   github-release:
-    needs: [tag, publish]
+    needs: [prepare, publish]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -197,5 +150,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          TAG: ${{ needs.tag.outputs.tag }}
+          TAG: ${{ needs.prepare.outputs.tag }}
         run: gh release create "${TAG}" --verify-tag --generate-notes --title "${TAG}"

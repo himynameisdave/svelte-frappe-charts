@@ -142,13 +142,13 @@ Terse rules transcribed from how this repo actually works. Follow them exactly.
 
 ### Releases
 
-- Run the **Release** workflow (`.github/workflows/release.yml`) on `main` in `prepare` mode with
-  `patch`, `minor` or `major`. It pushes the version bump to `release/vX.Y.Z` and links to the PR form.
-- Open the release PR as a maintainer so that GitHub runs the usual PR checks.
-- Merge the release PR after CI passes.
-- Run **Release** on `main` in `publish` mode with `X.Y.Z`. It verifies that version on `main`, runs
-  the full checks, tags the tested commit, publishes to npm through trusted publishing, and creates
-  the GitHub release.
+- Use a classic branch protection rule that requires a PR and CI checks on `main`. Keep administrator
+  bypass available for the release workflow, as in `oxlint-config`. The `RELEASE_TOKEN` Actions
+  secret is a repository admin's fine-grained GitHub token with Contents read/write for this repo.
+- Run **Release** (`.github/workflows/release.yml`) on `main` with `patch`, `minor` or `major`.
+  It verifies the version bump, pushes the version commit and tag together using `RELEASE_TOKEN`,
+  publishes to npm through trusted publishing, and creates the GitHub release. The Git push triggers
+  the usual CI on `main`.
 - If publishing or GitHub release creation fails, fix the cause and use **Re-run failed jobs** to
   resume with the tag from the original run.
 
