@@ -42,5 +42,8 @@ export default defineConfig({
       },
     },
   ],
-  ignorePatterns: ['dist/**', '.svelte-kit/**', 'tests/consumer/node_modules/**'],
+  // tests/consumer imports the package by name, which only resolves after `bun run test:package`
+  // has unpacked the tarball into it. That script type-checks it; linting it here would depend on
+  // whether a build happened to run first.
+  ignorePatterns: ['dist/**', '.svelte-kit/**', 'tests/consumer/**'],
 });
