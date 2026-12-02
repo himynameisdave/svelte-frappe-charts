@@ -22,6 +22,7 @@ import { parse as parseSvelte } from 'svelte/compiler';
 import { parseSync } from 'vite';
 
 type Violation = { file: string; line: number; message: string };
+type Span = { start: number; end: number };
 
 const CWD = process.cwd();
 
@@ -64,10 +65,11 @@ function basename(file: string): string {
 function lintDisableViolations(file: string, text: string): Violation[] {
   const isSvelte = file.endsWith('.svelte');
   const filename = isSvelte ? `${file}.ts` : file;
-  let sources = [{ start: 0, end: text.length }];
+  let sources: Span[] = [{ start: 0, end: text.length }];
   if (isSvelte) {
     const { instance, module } = parseSvelte(text, { modern: true });
-    sources = [instance?.content, module?.content].filter((script) => script !== undefined);
+    // Svelte's parser adds character offsets to the ESTree `Program`, which the ESTree types omit.
+    sources = [instance, module].flatMap((script) => (script ? [script.content as unknown as Span] : []));
   }
 
   const missingReasons: Violation[] = [];
