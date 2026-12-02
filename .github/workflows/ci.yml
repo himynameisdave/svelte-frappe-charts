@@ -15,8 +15,6 @@ env:
 jobs:
   lint:
     runs-on: ubuntu-latest
-    # Skip the auto-generated release commit (release.yml already validated it).
-    if: ${{ github.event_name == 'pull_request' || !startsWith(github.event.head_commit.message, '🔖 Release') }}
     steps:
       - uses: actions/checkout@v7
       - uses: oven-sh/setup-bun@v2
@@ -39,7 +37,6 @@ jobs:
 
   typecheck:
     runs-on: ubuntu-latest
-    if: ${{ github.event_name == 'pull_request' || !startsWith(github.event.head_commit.message, '🔖 Release') }}
     steps:
       - uses: actions/checkout@v7
       - uses: oven-sh/setup-bun@v2
@@ -59,7 +56,6 @@ jobs:
   test:
     name: test (Node ${{ matrix.node-version }})
     runs-on: ubuntu-latest
-    if: ${{ github.event_name == 'pull_request' || !startsWith(github.event.head_commit.message, '🔖 Release') }}
     strategy:
       fail-fast: false
       matrix:
@@ -85,7 +81,6 @@ jobs:
 
   package:
     runs-on: ubuntu-latest
-    if: ${{ github.event_name == 'pull_request' || !startsWith(github.event.head_commit.message, '🔖 Release') }}
     steps:
       - uses: actions/checkout@v7
       - uses: oven-sh/setup-bun@v2

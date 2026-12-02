@@ -142,9 +142,13 @@ Terse rules transcribed from how this repo actually works. Follow them exactly.
 
 ### Releases
 
-- Run the **Release** workflow (`.github/workflows/release.yml`) on `main` with `patch`, `minor` or `major`.
-  It bumps `package.json`, reruns the whole verify loop, commits `🔖 Release vX.Y.Z`, tags, publishes
-  to npm with provenance through trusted publishing, and creates the GitHub release.
+- Run the **Release** workflow (`.github/workflows/release.yml`) on `main` in `prepare` mode with
+  `patch`, `minor` or `major`. It pushes the version bump to `release/vX.Y.Z` and links to the PR form.
+- Open the release PR as a maintainer so that GitHub runs the usual PR checks.
+- Merge the release PR after CI passes.
+- Run **Release** on `main` in `publish` mode with `X.Y.Z`. It verifies that version on `main`, runs
+  the full checks, tags the tested commit, publishes to npm through trusted publishing, and creates
+  the GitHub release.
 - If publishing or GitHub release creation fails, fix the cause and use **Re-run failed jobs** to
   resume with the tag from the original run.
 
