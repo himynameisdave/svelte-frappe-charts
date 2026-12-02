@@ -1,4 +1,13 @@
-import type { ChartData, ChartOptions, ChartProps, ChartWrapperProps, DeepReadonly } from './types.js';
+import type {
+  AxisChartOptions,
+  ChartData,
+  ChartOptions,
+  ChartProps,
+  ChartWrapperProps,
+  DataPoint,
+  DeepReadonly,
+  FrappeDataPoint,
+} from './types.js';
 
 type WrapperKey = keyof ChartWrapperProps;
 
@@ -27,6 +36,52 @@ export function toFrappeOptions(props: DeepReadonly<ChartProps>): ChartOptions {
     options.discreteDomains = 0;
   }
   return options as unknown as ChartOptions;
+}
+
+/** Horizontal bars use a separate Frappe class with different layout and navigation. */
+export function usesAxisChart(
+  options: DeepReadonly<ChartOptions>,
+): options is DeepReadonly<AxisChartOptions> {
+  return (
+    options.type === undefined
+    || options.type === 'line'
+    || options.type === 'axis-mixed'
+    || (options.type === 'bar' && !options.barOptions?.horizontal)
+  );
+}
+
+/** Data fields that require drawing the axis chart's layout again. */
+export function getAxisLayout(options: DeepReadonly<ChartOptions>) {
+  if (!usesAxisChart(options)) {
+    return;
+  }
+  const { datasets, yMarkers, yRegions } = options.data;
+  return {
+    hasMarkers: yMarkers !== undefined,
+    hasRegions: yRegions !== undefined,
+    names:
+      options.showLegend === false || options.showLegend === 0 || datasets.length < 2
+        ? []
+        : datasets.map(({ name }) => name),
+  };
+}
+
+/** Frappe can return a point with no index or label when there is no selection. */
+export function toDataPoint(point: FrappeDataPoint | undefined): DataPoint | undefined {
+  if (!point) {
+    return undefined;
+  }
+  const { index, label, values } = point;
+  if (
+    typeof index !== 'number'
+    || !Number.isInteger(index)
+    || index < 0
+    || typeof label !== 'string'
+    || !Array.isArray(values)
+  ) {
+    return undefined;
+  }
+  return { index, label, values: Array.from(values, (value) => value ?? null) };
 }
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {

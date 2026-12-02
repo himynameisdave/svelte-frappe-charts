@@ -26,7 +26,8 @@ source of truth.
     value first (`isEqual`), so an equal object does not rebuild.
   - Two upstream bugs are worked around in the wrapper, each with a comment and a test: short
     datasets are padded with zeros (`padDatasets`), and a destroyed chart's document-level keydown
-    listener is neutralised. Remove a workaround only when its test passes without it.
+    and parent selection listeners are removed by the wrapper. Remove a workaround only when its test
+    passes without it.
   - Upstream is plain JS with no types. When frappe-charts adds or changes an option, read
     `node_modules/frappe-charts/src/js` and update `src/lib/types.ts`, `tests/types/props.svelte`,
     the README and the playground together.
@@ -103,6 +104,8 @@ Terse rules transcribed from how this repo actually works. Follow them exactly.
 - `bun run build` = `svelte-package` (uncompiled `.svelte` + `.d.ts`, the `svelte` and `types`
   export conditions) + two `vite build -c vite.bundle.config.ts` runs (precompiled `client.js` and
   `server.js`, the `browser` and `default` conditions) + `publint --strict`.
+- Pin the Svelte compiler to the minimum of the Svelte peer range. The precompiled bundle imports
+  runtime internals, and `bun run test:package` checks the bundle at that minimum.
 - Test files and `testUtils.ts` are copied to `dist/` but kept out of the tarball by `files` in
   `package.json`. `bun run test:package` fails if one slips in.
 - Never edit `version` by hand. The Release workflow bumps it.
@@ -140,11 +143,11 @@ Terse rules transcribed from how this repo actually works. Follow them exactly.
 
 ### Releases
 
-- Run the **Release** workflow (`.github/workflows/release.yml`) with `patch`, `minor` or `major`.
+- Run the **Release** workflow (`.github/workflows/release.yml`) on `main` with `patch`, `minor` or `major`.
   It bumps `package.json`, reruns the whole verify loop, commits `🔖 Release vX.Y.Z`, tags, publishes
   to npm with provenance through trusted publishing, and creates the GitHub release.
-- If the publish step fails after the tag was pushed, fix the cause and publish that tag by hand
-  rather than running the workflow again, which would bump the version a second time.
+- If publishing or GitHub release creation fails, fix the cause and use **Re-run failed jobs** to
+  resume with the tag from the original run.
 
 ### The self-verify loop (run before you call a change done)
 

@@ -18,14 +18,20 @@ on:
           - minor
           - major
 
+concurrency:
+  group: npm-release
+
 permissions:
-  contents: write
-  # Lets npm exchange the workflow's identity for a short-lived publish credential.
-  id-token: write
+  contents: read
 
 jobs:
-  release:
+  prepare:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -35,12 +41,9 @@ jobs:
         with:
           bun-version: 1.4.4
 
-      # The one place this repository uses the npm CLI: `bun publish` cannot do trusted publishing.
-      # Node 24 ships an npm new enough for it.
       - uses: actions/setup-node@v5
         with:
           node-version: 24
-          registry-url: https://registry.npmjs.org
 
       - run: bun install --frozen-lockfile
 
@@ -75,6 +78,7 @@ jobs:
           "
 
       # Nothing is committed, tagged or published unless the whole verify loop passes.
+      - run: bunx svelte-kit sync
       - run: bun run lint
       - run: bun run format:check
       - run: bun run check
@@ -91,14 +95,46 @@ jobs:
           git add package.json
           git commit -m "🔖 Release ${TAG}"
           git tag -a "${TAG}" -m "${TAG}"
-          git push
-          git push --tags
+          git push --atomic origin HEAD:refs/heads/main "refs/tags/${TAG}"
+
+  publish:
+    needs: prepare
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # npm exchanges this job's identity for a short-lived publish credential.
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: refs/tags/${{ needs.prepare.outputs.tag }}
+          persist-credentials: false
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+
+      # bun publish cannot do trusted publishing. Node 24 ships an npm new enough for it.
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+
+      - run: bun install --frozen-lockfile
+      - run: bun run build
 
       - name: Publish to npm
         run: npm publish --provenance --access public
 
+  github-release:
+    needs: [prepare, publish]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
       - name: Create GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ steps.version.outputs.tag }}
-        run: gh release create "${TAG}" --generate-notes --title "${TAG}"
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+        run: gh release create "${TAG}" --verify-tag --generate-notes --title "${TAG}"

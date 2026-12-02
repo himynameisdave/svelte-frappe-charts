@@ -119,8 +119,8 @@ export type TooltipDataset = {
 export type TooltipOptions = {
   /** Format the tooltip heading. Axis charts only. */
   formatTooltipX?: (label: string, index: number) => string | number;
-  /** Format a value. Axis charts also pass the dataset; pie, donut and percentage charts pass the total. */
-  formatTooltipY?: (value: number, dataset?: TooltipDataset) => string | number;
+  /** Format a value, including `null` for a gap. Horizontal bars omit the dataset. */
+  formatTooltipY?: (value: number | null, dataset?: TooltipDataset) => string | number;
   /** Where the tooltip sits on line, bar and mixed charts. Default `'side'`. */
   placement?: 'side' | 'top';
 };
@@ -246,6 +246,13 @@ export type DataPoint = {
   readonly values: readonly (number | null)[];
 };
 
+/** Frappe's raw point, which can be incomplete when an index has no point. */
+export type FrappeDataPoint = {
+  readonly index: number | undefined;
+  readonly label: string | undefined;
+  readonly values: readonly (number | null | undefined)[];
+};
+
 /** A slice of a pie or donut chart, as reported by `onClick`. */
 export type SlicePoint = {
   /** Position of the slice. */
@@ -306,7 +313,7 @@ type AggregationChartOptions = {
   /** Most entries to list in the legend. Default `20`. */
   maxLegendPoints?: number;
   /** Tooltip configuration. Only `formatTooltipY` applies. */
-  tooltipOptions?: Pick<TooltipOptions, 'formatTooltipY'>;
+  tooltipOptions?: { formatTooltipY?: NumberFormatter };
 } & BaseChartOptions;
 
 /** Options for `type: 'pie'`. */
@@ -411,7 +418,7 @@ export type DeepReadonly<T> = T extends ((...args: readonly never[]) => unknown)
 
 /**
  * The frappe-charts instance behind a `<Chart>`, as returned by `getChart()`.
- * Methods that only make sense on axis charts do nothing on other chart types.
+ * Some methods are available only on certain chart types.
  */
 export type FrappeChart = {
   /** Replace the data and animate to the new shape. */
@@ -423,9 +430,9 @@ export type FrappeChart = {
   /** Replace the values of one dataset. Axis charts only. */
   updateDataset: (values: readonly (number | null)[], index?: number) => void;
   /** Replace the values of every dataset. Axis charts only. */
-  updateDatasets: (datasets: readonly (readonly (number | null)[])[]) => void;
+  updateDatasets?: (datasets: readonly (readonly (number | null)[])[]) => void;
   /** Read the point at `index`, or the selected one. Axis charts only. */
-  getDataPoint: (index?: number) => DataPoint | undefined;
+  getDataPoint: (index?: number) => FrappeDataPoint | undefined;
   /** Select the point at `index` on a navigable chart. */
   setCurrentDataPoint: (index: number) => void;
   /** Download the chart as an SVG file. */

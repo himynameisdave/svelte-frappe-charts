@@ -1,9 +1,8 @@
-// Mounts the precompiled browser bundle from `dist`, the file a consumer without a Svelte compiler
-// step gets. Runs as part of `bun run test:package`, after `bun run build`.
+// Mounts the precompiled browser bundle from the tarball installed by `bun run test:package`.
 import { flushSync, mount, unmount } from 'svelte';
 import { describe, expect, it } from 'vitest';
 
-import Chart from '../../dist/compiled/client.js';
+import Chart from '../consumer/node_modules/svelte-frappe-charts/dist/compiled/client.js';
 
 describe('precompiled client bundle', () => {
   it('draws, updates and cleans up a chart', () => {

@@ -64,6 +64,8 @@
     { data: heat, type: 'heatmap', legendLabels: ['Less'] },
     // @ts-expect-error -- ondataselect receives a data point, not a DOM event
     { data: axis, ondataselect: (event: Event) => void event },
+    // @ts-expect-error -- a line formatter must handle null gaps
+    { data: axis, tooltipOptions: { formatTooltipY: (value: number) => value.toFixed(2) } },
   ];
 
   void [methods, config, same, rejected];
@@ -92,7 +94,7 @@
   onClick={(point: DataPoint) => void point}
   tooltipOptions={{
     formatTooltipX: (label, index) => `${label} ${index}`,
-    formatTooltipY: (value) => value,
+    formatTooltipY: (value) => value?.toFixed(2) ?? 'No value',
   }}
 />
 <Chart
@@ -107,6 +109,7 @@
   type="pie"
   maxSlices={5}
   hoverRadio={0.2}
+  tooltipOptions={{ formatTooltipY: (value) => value.toFixed(2) }}
   onClick={(slice: SlicePoint) => void slice}
 />
 <Chart

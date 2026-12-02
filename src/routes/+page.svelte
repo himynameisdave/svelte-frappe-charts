@@ -91,6 +91,7 @@
     <Chart
       bind:this={lineChart}
       data={visits}
+      type="line"
       title="Visits and signups"
       colors={['#318ad8', '#30a66d']}
       lineOptions={{ spline, regionFill: true, showDots: true }}

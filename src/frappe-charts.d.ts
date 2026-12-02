@@ -8,8 +8,13 @@ declare module 'frappe-charts' {
 
   /** Internals the wrapper has to reach into. Not part of the public `FrappeChart` type. */
   type Internals = {
-    /** Key code to handler, read by a document-level keydown listener that destroy() never removes. */
-    keyActions?: Record<string, () => void>;
+    config: { isNavigable: boolean };
+    container: HTMLElement;
+    overlays: SVGElement[];
+    updateNav: () => void;
+    updateOverlay: () => void;
+    onLeftArrow: () => void;
+    onRightArrow: () => void;
   };
 
   export const Chart: new (parent: HTMLElement | string, options: ChartOptions) => FrappeChart & Internals;

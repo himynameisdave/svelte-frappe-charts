@@ -2,9 +2,16 @@
   import { Chart as FrappeChartConstructor } from 'frappe-charts';
   import { untrack } from 'svelte';
 
-  import { isEqual, padDatasets, toFrappeOptions } from './options.js';
+  import {
+    getAxisLayout,
+    isEqual,
+    padDatasets,
+    toDataPoint,
+    toFrappeOptions,
+    usesAxisChart,
+  } from './options.js';
 
-  import type { ChartOptions, ChartProps, DataPoint, FrappeChart } from './types.js';
+  import type { ChartOptions, ChartProps, DataPoint, FrappeChart, FrappeDataPoint } from './types.js';
 
   let { ondataselect, class: className, style, data, ...options }: ChartProps = $props();
 
@@ -13,32 +20,80 @@
   // Props can all be invalidated at once, for example by `<Chart {...config} />`. Handing back the
   // previous object when nothing really changed keeps that from rebuilding the chart.
   let previous: ChartOptions | undefined;
+  let previousAxisLayout: ReturnType<typeof getAxisLayout>;
   const frappeOptions = $derived.by(() => {
-    const next = toFrappeOptions({ ...options, data: untrack(() => data) } as ChartProps);
-    if (previous !== undefined && isEqual({ ...previous, data: undefined }, { ...next, data: undefined })) {
+    const next = toFrappeOptions({ ...options, data } as ChartProps);
+    const layout = getAxisLayout(next);
+    // Frappe redraws when the dataset count changes, but misses renames and new/removed y guides.
+    const layoutChanged =
+      previousAxisLayout
+      && layout
+      && (previousAxisLayout.hasMarkers !== layout.hasMarkers
+        || previousAxisLayout.hasRegions !== layout.hasRegions
+        || (previousAxisLayout.names.length === layout.names.length
+          && !isEqual(previousAxisLayout.names, layout.names)));
+    previousAxisLayout = layout;
+    if (
+      !layoutChanged
+      && previous !== undefined
+      && isEqual({ ...previous, data: undefined }, { ...next, data: undefined })
+    ) {
       return previous;
     }
     previous = next;
     return next;
   });
 
-  // frappe copies `index`, `label` and `values` straight onto the DOM event it fires.
-  function onDataSelect(event: Event) {
-    const { index, label, values } = event as Event & DataPoint;
-    // An arrow key pressed before anything is selected makes frappe report index NaN.
-    if (Number.isInteger(index)) {
-      ondataselect?.({ index, label, values });
-    }
-  }
-
   /**
    * Draws the chart into `node`. Runs again, destroying the previous chart, whenever a prop other
-   * than `data` changes: frappe-charts reads its options once, in the constructor.
+   * than `data` changes, or when Frappe cannot apply an axis layout change in place.
    */
   function draw(node: HTMLElement) {
     let drawn = untrack(() => padDatasets($state.snapshot(data)));
-    const instance = new FrappeChartConstructor(node, { ...frappeOptions, data: drawn } as ChartOptions);
+    const config = frappeOptions;
+    const instance = new FrappeChartConstructor(node, {
+      ...config,
+      data: drawn,
+      isNavigable: false,
+    } as ChartOptions);
     chart = instance;
+
+    // Frappe's constructor would add anonymous document and parent listeners that destroy() leaves
+    // behind. Keep its units and overlays, but give both listeners the attachment's lifetime.
+    const navigable = usesAxisChart(config) && Boolean(config.isNavigable);
+    if (navigable) {
+      instance.config.isNavigable = true;
+      instance.overlays = [];
+      instance.updateNav();
+    }
+    const owner = node.ownerDocument;
+    const view = owner.defaultView;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') {
+        return;
+      }
+      const { top, right, bottom, left } = instance.container.getBoundingClientRect();
+      if (view && top >= 0 && left >= 0 && right <= view.innerWidth && bottom <= view.innerHeight) {
+        if (event.key === 'ArrowLeft') {
+          instance.onLeftArrow();
+        } else {
+          instance.onRightArrow();
+        }
+      }
+    };
+    const onDataSelect = (event: Event) => {
+      // Frappe copies the point straight onto the DOM event.
+      const point = toDataPoint(event as Event & FrappeDataPoint);
+      if (point) {
+        if (navigable) {
+          instance.updateOverlay();
+        }
+        ondataselect?.(point);
+      }
+    };
+    if (navigable) {
+      owner.addEventListener('keydown', onKeyDown);
+    }
     node.addEventListener('data-select', onDataSelect);
 
     // `data` alone can change without a rebuild, so it gets its own effect and an animated update.
@@ -52,10 +107,11 @@
 
     return () => {
       node.removeEventListener('data-select', onDataSelect);
+      if (navigable) {
+        owner.removeEventListener('keydown', onKeyDown);
+        instance.config.isNavigable = false;
+      }
       instance.destroy();
-      // destroy() leaves frappe's document-level keydown listener behind. Emptying its key map
-      // stops a replaced chart from answering arrow keys on behalf of the new one.
-      instance.keyActions = {};
       node.replaceChildren();
       if (chart === instance) {
         chart = undefined;
@@ -99,7 +155,7 @@
    * @param datasets One list of values per dataset.
    */
   export function updateDatasets(datasets: readonly (readonly (number | null)[])[]) {
-    chart?.updateDatasets(datasets);
+    chart?.updateDatasets?.(datasets);
   }
 
   /**
@@ -107,10 +163,10 @@
    *
    * @param index The point to read. Defaults to the selected one.
    *
-   * @returns The point, or `undefined` before the chart is drawn and on other chart types.
+   * @returns The point, or `undefined` when there is no point at the requested or selected index.
    */
   export function getDataPoint(index?: number): DataPoint | undefined {
-    return chart?.getDataPoint(index);
+    return toDataPoint(chart?.getDataPoint(index));
   }
 
   /**

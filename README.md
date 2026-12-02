@@ -42,7 +42,7 @@ npm install svelte-frappe-charts
 pnpm add svelte-frappe-charts
 ```
 
-Requires Svelte 5. `frappe-charts` v2 comes along as a dependency, and its stylesheet is injected for you, so there is nothing else to install or import.
+Requires Svelte 5.59.2 or newer in the 5.x line. `frappe-charts` v2 comes along as a dependency, and its stylesheet is injected for you, so there is nothing else to install or import.
 
 ### Usage
 
@@ -204,11 +204,13 @@ Which props a chart accepts depends on `type`. With TypeScript, a prop that does
 
 Every other prop is reactive too. frappe-charts reads its options once, so when one of them changes the chart is destroyed and drawn again with the new options. Props are compared by value: passing an equal object or array again does not rebuild anything.
 
+On axis charts, adding or removing y markers or regions and renaming a visible legend entry also redraw the chart. Changing values still uses frappe-charts' update animation.
+
 Datasets shorter than `labels` are filled with zeros.
 
 ### Events
 
-Set `isNavigable` to let people select a point by clicking it or with the arrow keys. `ondataselect` is called with the selected point:
+Set `isNavigable` on a line, vertical bar or mixed chart to let people select a point by clicking it or with the arrow keys. `ondataselect` is called with the selected point:
 
 ```svelte
 <script>
@@ -236,7 +238,7 @@ Set `isNavigable` to let people select a point by clicking it or with the arrow 
 
 `point` is `{ index, label, values }`, with one value per dataset.
 
-`onClick` works without `isNavigable` and on pie and donut charts as well. It is frappe-charts' own option, so it keeps frappe's capital C.
+`onClick` works without `isNavigable` on line, vertical bar, mixed, pie and donut charts. It is frappe-charts' own option, so it keeps frappe's capital C.
 
 ### Methods
 
@@ -259,18 +261,18 @@ Keep a reference to the component with `bind:this` to call these:
 <button onclick={() => chart.exportChart()}>Export</button>
 ```
 
-| Method                                | Does                                                                       |
-| ------------------------------------- | -------------------------------------------------------------------------- |
-| `addDataPoint(label, values, index?)` | Inserts a point, at the end by default. `values` has one entry per dataset |
-| `removeDataPoint(index?)`             | Removes a point, the last one by default                                   |
-| `updateDataset(values, index?)`       | Replaces the values of one dataset, the first by default                   |
-| `updateDatasets(datasets)`            | Replaces the values of every dataset                                       |
-| `getDataPoint(index?)`                | Returns `{ index, label, values }`, for the selected point by default      |
-| `setCurrentDataPoint(index)`          | Selects a point on a navigable chart, which fires `ondataselect`           |
-| `exportChart()`                       | Downloads the chart as an SVG file named after its `title`                 |
-| `getChart()`                          | Returns the frappe-charts instance, for anything not wrapped here          |
+| Method                                | Does                                                                         |
+| ------------------------------------- | ---------------------------------------------------------------------------- |
+| `addDataPoint(label, values, index?)` | Inserts a point, at the end by default. `values` has one entry per dataset   |
+| `removeDataPoint(index?)`             | Removes a point, the last one by default                                     |
+| `updateDataset(values, index?)`       | Replaces the values of one dataset, the first by default                     |
+| `updateDatasets(datasets)`            | Replaces the values of every dataset                                         |
+| `getDataPoint(index?)`                | Returns `{ index, label, values }` or `undefined`. Defaults to the selection |
+| `setCurrentDataPoint(index)`          | Selects a point on a navigable chart, which fires `ondataselect`             |
+| `exportChart()`                       | Downloads the chart as an SVG file named after its `title`                   |
+| `getChart()`                          | Returns the frappe-charts instance, for anything not wrapped here            |
 
-The first six only apply to line, bar and mixed charts. Changes made through them live in the chart, not in your `data`: the next change to the `data` prop replaces them.
+The first six apply to line, vertical bar and mixed charts. Pie, donut and percentage charts also support `addDataPoint` and `removeDataPoint`. Changes made through these methods live in the chart. The next change to the `data` prop replaces them.
 
 ### Theming
 
@@ -330,7 +332,7 @@ The package also carries precompiled builds for setups that do not compile `.sve
 
 **Requirements**
 
-- Svelte 5 is required. Svelte 4 projects should stay on `svelte-frappe-charts@2`.
+- Svelte 5.59.2 or newer in the 5.x line is required. Svelte 4 projects should stay on `svelte-frappe-charts@2`.
 - The UMD and CommonJS builds in `lib/` are gone. The package is ESM only.
 
 **Component API**

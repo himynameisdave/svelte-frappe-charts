@@ -69,6 +69,17 @@ step('unpack it into the consumer project', [
 rmSync(packDirectory, { recursive: true, force: true });
 
 const files = listFiles(INSTALLED);
+const manifest = (await Bun.file(path.join(INSTALLED, 'package.json')).json()) as {
+  peerDependencies: { svelte: string };
+};
+const svelteRuntime = (await Bun.file(path.join(ROOT, 'node_modules', 'svelte', 'package.json')).json()) as {
+  version: string;
+};
+if (manifest.peerDependencies.svelte !== `^${svelteRuntime.version}`) {
+  failed = true;
+  console.error('✗ The compiled bundle must be built and tested with the minimum supported Svelte runtime.');
+}
+
 const required = [
   'package.json',
   'README.md',

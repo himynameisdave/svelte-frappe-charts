@@ -16,7 +16,7 @@ import {
   watchErrors,
 } from './testUtils.js';
 
-import type { AxisChartData, DataPoint, SlicePoint } from './types.js';
+import type { AxisChartData, DataPoint, FrappeChart, SlicePoint } from './types.js';
 
 function highestTick(root: Element): number {
   return Math.max(...texts(root, 'g.y.axis text').map(Number));
@@ -211,6 +211,17 @@ describe('options', () => {
     expect(texts(container, 'text.legend-dataset-value')).toStrictEqual(['10 kg', '20 kg', '30 kg']);
   });
 
+  it('passes null to a y formatter for a gap in a line', async () => {
+    const formatTooltipY = vi.fn<(value: number | null) => string>((value) => value?.toFixed(2) ?? 'No value');
+    await draw({
+      data: { labels: ['Mon', 'Tue'], datasets: [{ values: [1, null] }] },
+      lineOptions: { showGaps: true },
+      tooltipOptions: { formatTooltipY },
+    });
+
+    expect(formatTooltipY).toHaveBeenCalledWith(null, expect.objectContaining({ index: 0 }));
+  });
+
   it('merges slices past maxSlices into one', async () => {
     const { container } = await draw({ data: SLICE_DATA, type: 'pie', maxSlices: 2 });
 
@@ -281,6 +292,38 @@ describe('reactivity', () => {
     expect(component.getChart()).toBe(chart);
     expect(texts(container, 'g.x.axis text')).toStrictEqual(['Sat', 'Sun']);
     expect(count(container, 'svg.frappe-chart')).toBe(1);
+  });
+
+  it('adds and removes y markers and regions after the chart has drawn', async () => {
+    const { container, rerender } = await draw({ data: SINGLE_DATA });
+    const labels = () => texts(container, 'svg text');
+
+    await rerender({
+      data: {
+        ...SINGLE_DATA,
+        yMarkers: [{ label: 'Target', value: 15 }],
+        yRegions: [{ label: 'Forecast', start: 20, end: 25 }],
+      },
+    });
+    expect(labels()).toContain('Target');
+    expect(labels()).toContain('Forecast');
+
+    await rerender({ data: SINGLE_DATA });
+    expect(labels()).not.toContain('Target');
+    expect(labels()).not.toContain('Forecast');
+  });
+
+  it('redraws the legend when a dataset name changes', async () => {
+    const { container, rerender } = await draw({ data: AXIS_DATA });
+
+    await rerender({
+      data: {
+        ...AXIS_DATA,
+        datasets: AXIS_DATA.datasets.map((dataset) => ({ ...dataset, name: dataset.name?.toUpperCase() })),
+      },
+    });
+
+    expect(texts(container, '.chart-legend text')).toStrictEqual(['VISITS', 'SIGNUPS']);
   });
 
   it('updates when $state data is mutated in place', async () => {
@@ -391,6 +434,19 @@ describe('methods', () => {
     expect(component.getDataPoint(3)).toStrictEqual({ index: 3, label: 'Thu', values: [1, 2] });
   });
 
+  it('ignores updateDatasets on a pie chart', async () => {
+    const { component } = await draw({ data: SLICE_DATA, type: 'pie' });
+
+    expect(() => component.updateDatasets([[1, 2, 3]])).not.toThrow();
+  });
+
+  it('returns no data point when there is no selection or the index is out of range', async () => {
+    const { component } = await draw({ data: SINGLE_DATA });
+
+    expect(component.getDataPoint()).toBeUndefined();
+    expect(component.getDataPoint(SINGLE_DATA.labels.length)).toBeUndefined();
+  });
+
   it('downloads the chart as an SVG file', async () => {
     const { component } = await draw({ data: SINGLE_DATA, title: 'Visits' });
     const createObjectURL = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:test');
@@ -473,6 +529,16 @@ describe('navigation', () => {
     expect(ondataselect).not.toHaveBeenCalled();
   });
 
+  it('ignores selection on an empty chart', async () => {
+    const ondataselect = vi.fn<(point: DataPoint) => void>();
+    const { component } = await draw({ data: { labels: [], datasets: [] }, isNavigable: true, ondataselect });
+
+    component.setCurrentDataPoint(0);
+
+    expect(ondataselect).not.toHaveBeenCalled();
+    expect(component.getDataPoint()).toBeUndefined();
+  });
+
   it('answers the arrow keys once after the chart was rebuilt', async () => {
     const ondataselect = vi.fn<(point: DataPoint) => void>();
     const { component, rerender } = await draw({
@@ -490,6 +556,26 @@ describe('navigation', () => {
     await userEvent.keyboard('{ArrowLeft}');
 
     expect(ondataselect).toHaveBeenCalledExactlyOnceWith({ index: 1, label: 'Tue', values: [20] });
+  });
+
+  it('removes navigation listeners from replaced and unmounted charts', async () => {
+    const { component, container, rerender, unmount } = await draw({ data: SINGLE_DATA, isNavigable: true });
+    const first = component.getChart() as FrappeChart & { updateOverlay: () => void };
+    const updateOverlay = vi.spyOn(first, 'updateOverlay');
+    const firstMeasure = vi.spyOn(container.querySelector('.chart-container')!, 'getBoundingClientRect');
+
+    await rerender({ title: 'Rebuilt' });
+    component.setCurrentDataPoint(0);
+    await userEvent.keyboard('{ArrowRight}');
+
+    expect(updateOverlay).not.toHaveBeenCalled();
+    expect(firstMeasure).not.toHaveBeenCalled();
+
+    const secondMeasure = vi.spyOn(container.querySelector('.chart-container')!, 'getBoundingClientRect');
+    await unmount();
+    await userEvent.keyboard('{ArrowLeft}');
+
+    expect(secondMeasure).not.toHaveBeenCalled();
   });
 
   it('always calls the latest ondataselect handler without rebuilding', async () => {
