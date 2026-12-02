@@ -1,6 +1,6 @@
 {
   "name": "svelte-frappe-charts",
-  "version": "2.0.0",
+  "version": "3.0.0",
   "description": "📈 Svelte bindings for frappe-charts",
   "keywords": [
     "charting-library",
