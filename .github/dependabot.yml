@@ -30,7 +30,7 @@ updates:
           - '@sveltejs/*'
     ignore:
       # typescript stays on 6 until SvelteKit and svelte-package support the TS 7 native compiler —
-      # see "TypeScript" in CLAUDE.md. Remove this rule at flip time.
+      # see "TypeScript" in AGENTS.md. Remove this rule at flip time.
       # (TS 7 for checking lives under the `@typescript/native` alias, which is free to bump.)
       - dependency-name: 'typescript'
         update-types: ['version-update:semver-major']
