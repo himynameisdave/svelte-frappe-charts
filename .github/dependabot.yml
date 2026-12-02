@@ -1,0 +1,42 @@
+version: 2
+updates:
+  - package-ecosystem: 'bun'
+    directory: '/' # Location of package manifests
+    schedule:
+      interval: 'weekly'
+    open-pull-requests-limit: 10
+    groups:
+      # oxlint and its shared config should move together to stay compatible.
+      oxlint:
+        patterns:
+          - 'oxlint'
+          - 'oxlint-tsgolint'
+          - '@himynameisdave/oxlint-config'
+      # oxfmt and its shared config should move together to stay compatible.
+      oxfmt:
+        patterns:
+          - 'oxfmt'
+          - '@himynameisdave/oxfmt-config'
+      # Vitest pins its browser provider to the exact same version.
+      vitest:
+        patterns:
+          - 'vitest'
+          - '@vitest/*'
+      # Svelte, Kit and their Vite plugin declare peer ranges on each other.
+      svelte:
+        patterns:
+          - 'svelte'
+          - 'svelte-check'
+          - '@sveltejs/*'
+    ignore:
+      # typescript stays on 6 until SvelteKit and svelte-package support the TS 7 native compiler —
+      # see "TypeScript" in CLAUDE.md. Remove this rule at flip time.
+      # (TS 7 for checking lives under the `@typescript/native` alias, which is free to bump.)
+      - dependency-name: 'typescript'
+        update-types: ['version-update:semver-major']
+
+  - package-ecosystem: 'github-actions'
+    directory: '/'
+    schedule:
+      interval: 'weekly'
+    open-pull-requests-limit: 10
