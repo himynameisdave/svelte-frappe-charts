@@ -57,8 +57,9 @@ export function getAxisLayout(options: DeepReadonly<ChartOptions>) {
   }
   const { datasets, yMarkers, yRegions } = options.data;
   return {
-    hasMarkers: yMarkers !== undefined,
-    hasRegions: yRegions !== undefined,
+    // An empty list counts as none: `prepareData` leaves it out before frappe sees it.
+    hasMarkers: yMarkers !== undefined && yMarkers.length > 0,
+    hasRegions: yRegions !== undefined && yRegions.length > 0,
     names:
       options.showLegend === false || options.showLegend === 0 || datasets.length < 2
         ? []
@@ -148,4 +149,37 @@ export function padDatasets(data: DeepReadonly<ChartData>): DeepReadonly<ChartDa
       return { ...dataset, values: [...dataset.values, ...padding] };
     }),
   };
+}
+
+const Y_GUIDES = ['yMarkers', 'yRegions'] as const;
+
+/**
+ * Leaves out `yMarkers` and `yRegions` when they are empty arrays.
+ *
+ * Frappe-charts animates a placeholder marker or region in whenever the key exists. With an empty
+ * array nothing ever replaces the placeholder, and the entry animation throws on it.
+ *
+ * @param data The `data` prop of any chart type.
+ *
+ * @returns `data`, or a copy without the empty keys. `data` is not modified.
+ */
+export function dropEmptyGuides(data: DeepReadonly<ChartData>): DeepReadonly<ChartData> {
+  const source: Readonly<Record<string, unknown>> = data;
+  const empty = Y_GUIDES.filter((key) => Array.isArray(source[key]) && source[key].length === 0);
+  if (empty.length === 0) {
+    return data;
+  }
+  const kept = Object.entries(source).filter(([key]) => !empty.some((guide) => guide === key));
+  return Object.fromEntries(kept) as DeepReadonly<ChartData>;
+}
+
+/**
+ * Applies every fix `data` needs before frappe-charts sees it.
+ *
+ * @param data The `data` prop of any chart type.
+ *
+ * @returns `data`, or a corrected copy. `data` is not modified.
+ */
+export function prepareData(data: DeepReadonly<ChartData>): DeepReadonly<ChartData> {
+  return dropEmptyGuides(padDatasets(data));
 }

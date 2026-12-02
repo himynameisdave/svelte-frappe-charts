@@ -206,7 +206,7 @@ Every other prop is reactive too. frappe-charts reads its options once, so when 
 
 On axis charts, adding or removing y markers or regions and renaming a visible legend entry also redraw the chart. Changing values still uses frappe-charts' update animation.
 
-Datasets shorter than `labels` are filled with zeros.
+Datasets shorter than `labels` are filled with zeros. An empty `yMarkers` or `yRegions` list is the same as leaving it out.
 
 ### Events
 

@@ -5,7 +5,7 @@
   import {
     getAxisLayout,
     isEqual,
-    padDatasets,
+    prepareData,
     toDataPoint,
     toFrappeOptions,
     usesAxisChart,
@@ -49,7 +49,7 @@
    * than `data` changes, or when Frappe cannot apply an axis layout change in place.
    */
   function draw(node: HTMLElement) {
-    let drawn = untrack(() => padDatasets($state.snapshot(data)));
+    let drawn = untrack(() => prepareData($state.snapshot(data)));
     const config = frappeOptions;
     const instance = new FrappeChartConstructor(node, {
       ...config,
@@ -98,7 +98,7 @@
 
     // `data` alone can change without a rebuild, so it gets its own effect and an animated update.
     $effect(() => {
-      const next = padDatasets($state.snapshot(data));
+      const next = prepareData($state.snapshot(data));
       if (!isEqual(next, drawn)) {
         drawn = next;
         instance.update(next);

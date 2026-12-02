@@ -313,6 +313,27 @@ describe('reactivity', () => {
     expect(labels()).not.toContain('Forecast');
   });
 
+  it('treats an empty list of y markers or regions like none at all', async () => {
+    const uncaught = watchErrors();
+    const empty = { ...AXIS_DATA, yMarkers: [], yRegions: [] };
+    const { container, rerender } = await draw({ data: empty, animate: true });
+    await settle(ENTRY_ANIMATION_MS);
+    // frappe-charts animates a placeholder in for each list, and an empty list never replaces it.
+    expect(count(container, 'g.y-markers')).toBe(0);
+    expect(count(container, 'g.y-regions')).toBe(0);
+
+    await rerender({ data: { ...empty, yMarkers: [{ label: 'Target', value: 15 }] } });
+    await settle(ENTRY_ANIMATION_MS);
+    expect(texts(container, 'g.y-markers .chart-label')).toStrictEqual(['Target']);
+
+    await rerender({ data: empty });
+    await settle(ENTRY_ANIMATION_MS);
+    expect(texts(container, 'g.y-markers .chart-label')).toStrictEqual([]);
+
+    uncaught.stop();
+    expect(uncaught.errors).toStrictEqual([]);
+  });
+
   it('redraws the legend when a dataset name changes', async () => {
     const { container, rerender } = await draw({ data: AXIS_DATA });
 

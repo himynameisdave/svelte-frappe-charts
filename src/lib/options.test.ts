@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { isEqual, padDatasets, toFrappeOptions } from './options.js';
+import { dropEmptyGuides, isEqual, padDatasets, prepareData, toFrappeOptions } from './options.js';
 
 import type { AxisChartData, ChartProps, HeatmapData } from './types.js';
 
@@ -109,5 +109,47 @@ describe(padDatasets, () => {
     const heatmap: HeatmapData = { dataPoints: { '2026-01-01': 1 } };
 
     expect(padDatasets(heatmap)).toBe(heatmap);
+  });
+});
+
+describe(dropEmptyGuides, () => {
+  it('leaves out empty yMarkers and yRegions', () => {
+    const withEmpty: AxisChartData = { ...data, yMarkers: [], yRegions: [] };
+
+    expect(dropEmptyGuides(withEmpty)).toStrictEqual(data);
+    expect(withEmpty).toHaveProperty('yMarkers', []);
+  });
+
+  it('keeps lists that have entries, and every other key', () => {
+    const marked: AxisChartData = {
+      ...data,
+      yMarkers: [{ label: 'Goal', value: 2 }],
+      yRegions: [],
+      xMarkers: [],
+      xRegions: [],
+    };
+
+    expect(dropEmptyGuides(marked)).toStrictEqual({
+      ...data,
+      yMarkers: [{ label: 'Goal', value: 2 }],
+      xMarkers: [],
+      xRegions: [],
+    });
+  });
+
+  it('returns data without empty lists as it is', () => {
+    expect(dropEmptyGuides(data)).toBe(data);
+  });
+});
+
+describe(prepareData, () => {
+  it('pads short datasets and drops empty lists in one go', () => {
+    const rough: AxisChartData = { labels: ['a', 'b'], datasets: [{ values: [1] }], yMarkers: [] };
+
+    expect(prepareData(rough)).toStrictEqual({ labels: ['a', 'b'], datasets: [{ values: [1, 0] }] });
+  });
+
+  it('returns clean data as it is', () => {
+    expect(prepareData(data)).toBe(data);
   });
 });

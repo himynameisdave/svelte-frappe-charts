@@ -24,10 +24,10 @@ source of truth.
   - frappe-charts reads its options once, in the constructor. `data` changes go through
     `chart.update()`; any other prop change destroys and rebuilds the chart. Props are compared by
     value first (`isEqual`), so an equal object does not rebuild.
-  - Two upstream bugs are worked around in the wrapper, each with a comment and a test: short
-    datasets are padded with zeros (`padDatasets`), and a destroyed chart's document-level keydown
-    and parent selection listeners are removed by the wrapper. Remove a workaround only when its test
-    passes without it.
+  - Three upstream bugs are worked around in the wrapper, each with a comment and a test: short
+    datasets are padded with zeros (`padDatasets`), empty `yMarkers` / `yRegions` lists are left out
+    (`dropEmptyGuides`), and a destroyed chart's document-level keydown and parent selection
+    listeners are removed by the wrapper. Remove a workaround only when its test passes without it.
   - Upstream is plain JS with no types. When frappe-charts adds or changes an option, read
     `node_modules/frappe-charts/src/js` and update `src/lib/types.ts`, `tests/types/props.svelte`,
     the README and the playground together.
