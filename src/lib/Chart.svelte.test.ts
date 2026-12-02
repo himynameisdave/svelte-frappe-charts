@@ -541,13 +541,35 @@ describe('navigation', () => {
     expect(ondataselect.mock.calls.map(([point]) => point.index)).toStrictEqual([1, 0, 1]);
   });
 
-  it('ignores an arrow key pressed before anything is selected', async () => {
+  // A few milliseconds after a chart mounts, frappe-charts redraws for its resize observer and, as
+  // a side effect, selects the last point. An arrow key therefore means two different things
+  // depending on which side of that redraw it lands. Each test below pins one side down, instead
+  // of leaving it to how fast the key press travels.
+  it('ignores an arrow key while frappe has no point selected', async () => {
     const ondataselect = vi.fn<(point: DataPoint) => void>();
-    await draw({ data: SINGLE_DATA, type: 'bar', isNavigable: true, ondataselect });
+    const { component } = await draw({ data: SINGLE_DATA, type: 'bar', isNavigable: true, ondataselect });
+    const chart = component.getChart() as unknown as { state: { currentIndex?: number } };
+
+    // The state before that first redraw, whether or not it has already happened.
+    chart.state.currentIndex = undefined;
+    // Dispatched directly, so the handler has run by the time this line returns.
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft' }));
+
+    // frappe answers with index NaN here, which is not a point.
+    expect(chart.state.currentIndex).toBeNaN();
+    expect(ondataselect).not.toHaveBeenCalled();
+  });
+
+  it('moves from the last point once frappe has selected it after mounting', async () => {
+    const ondataselect = vi.fn<(point: DataPoint) => void>();
+    const { component } = await draw({ data: SINGLE_DATA, type: 'bar', isNavigable: true, ondataselect });
+    const chart = component.getChart() as unknown as { state: { currentIndex?: number } };
+    await expect.poll(() => chart.state.currentIndex).toBe(2);
+    expect(ondataselect).not.toHaveBeenCalled();
 
     await userEvent.keyboard('{ArrowLeft}');
 
-    expect(ondataselect).not.toHaveBeenCalled();
+    expect(ondataselect).toHaveBeenCalledExactlyOnceWith({ index: 1, label: 'Tue', values: [20] });
   });
 
   it('ignores selection on an empty chart', async () => {
