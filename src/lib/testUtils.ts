@@ -116,3 +116,39 @@ export function watchErrors(): { errors: unknown[]; stop: () => void } {
     },
   };
 }
+
+function attributesContaining(element: Element, needle: string): string[] {
+  const own = [...element.attributes]
+    .filter((attribute) => attribute.value.includes(needle))
+    .map((attribute) => `${element.tagName}@${attribute.name}`);
+  return [...own, ...[...element.children].flatMap((child) => attributesContaining(child, needle))];
+}
+
+/**
+ * Records every attribute under `root` whose value contains `needle` at any point, even briefly.
+ *
+ * @param root The element to watch, with everything inside it.
+ * @param needle The text to look for in attribute values.
+ *
+ * @returns The `TAG@attribute` pairs seen so far, and `stop` to stop watching.
+ */
+export function watchAttributes(root: Element, needle: string): { seen: string[]; stop: () => void } {
+  const seen: string[] = [];
+  const observer = new MutationObserver((records) => {
+    for (const record of records) {
+      const changed = record.type === 'attributes' ? [record.target] : [...record.addedNodes];
+      for (const node of changed) {
+        if (node instanceof Element) {
+          seen.push(...attributesContaining(node, needle));
+        }
+      }
+    }
+  });
+  observer.observe(root, { subtree: true, childList: true, attributes: true });
+  return {
+    seen,
+    stop: () => {
+      observer.disconnect();
+    },
+  };
+}

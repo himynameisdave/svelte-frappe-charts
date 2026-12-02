@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 
-import { count, draw, ENTRY_ANIMATION_MS, settle, texts, watchErrors } from './testUtils.js';
+import { count, draw, ENTRY_ANIMATION_MS, settle, texts, watchAttributes, watchErrors } from './testUtils.js';
 
 import type { AxisChartData, DataPoint } from './types.js';
 
@@ -154,23 +154,27 @@ describe('reported issues', () => {
     expect(count(container, 'path.line-graph-path')).toBe(1);
   });
 
-  it('#68 draws a filled spline over flat and repeated values without NaN in a path', async () => {
+  it('#68 animates a filled spline over flat values without NaN in a path', async () => {
+    // The NaN only ever showed up in the values frappe-charts v1 animated through, so the paths
+    // have to be watched while the entry animation runs, not just checked once it is over.
+    const broken = watchAttributes(document.body, 'NaN');
+
     const { container } = await draw({
       animate: true,
       height: 200,
       data: {
         labels: ['a', 'b', 'c', 'd', 'e', 'f'],
         datasets: [{ values: [0, 0, 0, 0.5, 0.5, 0] }],
-        yMarkers: [{ label: 'Threshold', value: 0.4 }],
+        yMarkers: [{ label: 'Threshold', value: 0.4, options: { labelPos: 'left' } }],
+        yRegions: [{ label: 'Optimum Range', start: 0.2, end: 0.6 }],
       },
       lineOptions: { dotSize: 3, spline: true, regionFill: true },
-      axisOptions: { xAxisMode: 'tick', yAxisRange: { min: 0, max: 1 } },
+      axisOptions: { xAxisMode: 'tick' },
     });
-    const paths = () => [...container.querySelectorAll('path')].map((path) => path.getAttribute('d') ?? '');
-
-    expect(paths().join(' ')).not.toContain('NaN');
     await settle(ENTRY_ANIMATION_MS);
-    expect(paths().join(' ')).not.toContain('NaN');
+
+    broken.stop();
+    expect(broken.seen).toStrictEqual([]);
     expect(count(container, 'path.region-fill')).toBe(1);
   });
 });
