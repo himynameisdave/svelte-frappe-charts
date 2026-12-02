@@ -1,0 +1,154 @@
+name: Release
+
+# Bumps the version, tags it, publishes to npm and creates the GitHub release.
+#
+# npm trusted publishing (OIDC) must be enabled for this workflow on npmjs.com.
+# RELEASE_TOKEN is used for the Git push to protected main.
+
+on:
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: Version bump type
+        type: choice
+        required: true
+        default: patch
+        options:
+          - patch
+          - minor
+          - major
+
+concurrency:
+  group: npm-release
+
+permissions:
+  contents: read
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+    steps:
+      - name: Require main
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "Run Release from main." >&2
+          exit 1
+
+      - name: Require the release token
+        env:
+          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          if [[ -z "$RELEASE_TOKEN" ]]; then
+            echo "Add the repository's RELEASE_TOKEN Actions secret before running Release." >&2
+            exit 1
+          fi
+
+      # The admin-owned token allows the version commit through the same classic branch protection
+      # used in oxlint-config. The built-in Actions token cannot push through the required checks.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.RELEASE_TOKEN }}
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+
+      - run: bun install --frozen-lockfile
+
+      - name: Install Playwright Chromium
+        run: bunx playwright install --with-deps chromium
+
+      - name: Bump version
+        id: version
+        env:
+          BUMP: ${{ inputs.bump }}
+        run: |
+          CURRENT=$(bun -e "console.log((await Bun.file('package.json').json()).version)")
+          IFS='.' read -r MAJOR MINOR PATCH <<< "$CURRENT"
+
+          case "$BUMP" in
+            major) MAJOR=$((MAJOR + 1)); MINOR=0; PATCH=0 ;;
+            minor) MINOR=$((MINOR + 1)); PATCH=0 ;;
+            patch) PATCH=$((PATCH + 1)) ;;
+          esac
+
+          NEW_VERSION="${MAJOR}.${MINOR}.${PATCH}"
+          echo "tag=v${NEW_VERSION}" >> "$GITHUB_OUTPUT"
+
+          # Write with 2-space indent + trailing newline to match oxfmt.config.ts,
+          # so the release commit stays format-clean.
+          NEW_VERSION="$NEW_VERSION" bun -e "
+          const f = Bun.file('package.json');
+          const pkg = JSON.parse(await f.text());
+          pkg.version = process.env.NEW_VERSION;
+          await Bun.write(f, JSON.stringify(pkg, null, 2) + '\n');
+          "
+
+      # Nothing is committed, tagged or published unless the whole verify loop passes.
+      - run: bunx svelte-kit sync
+      - run: bun run lint
+      - run: bun run format:check
+      - run: bun run check
+      - run: bun run test
+      - run: bun run build
+      - run: bun run test:package
+
+      - name: Push the version commit and tag
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add package.json
+          git commit -m "🔖 Release ${TAG}"
+          git tag -a "${TAG}" -m "${TAG}"
+          git push --atomic origin HEAD:refs/heads/main "refs/tags/${TAG}"
+
+  publish:
+    needs: prepare
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # npm exchanges this job's identity for a short-lived publish credential.
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: refs/tags/${{ needs.prepare.outputs.tag }}
+          persist-credentials: false
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+
+      # bun publish cannot do trusted publishing. Node 24 ships an npm new enough for it.
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+
+      - run: bun install --frozen-lockfile
+      - run: bun run build
+
+      - name: Publish to npm
+        run: npm publish --provenance --access public
+
+  github-release:
+    needs: [prepare, publish]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+        run: gh release create "${TAG}" --verify-tag --generate-notes --title "${TAG}"
