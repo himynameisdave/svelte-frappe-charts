@@ -2,76 +2,100 @@
   "name": "svelte-frappe-charts",
   "version": "2.0.0",
   "description": "📈 Svelte bindings for frappe-charts",
-  "type": "module",
-  "scripts": {
-    "build": "rollup -c --bundleConfigAsCjs",
-    "prepublishOnly": "pnpm run build",
-    "test": "vitest run",
-    "test:watch": "vitest",
-    "release": "np"
-  },
-  "dependencies": {
-    "frappe-charts": "^1.6.2"
-  },
-  "devDependencies": {
-    "@rollup/plugin-commonjs": "^28.0.6",
-    "@rollup/plugin-node-resolve": "^16.0.1",
-    "@rollup/plugin-typescript": "^12.1.1",
-    "@sveltejs/vite-plugin-svelte": "^6.2.0",
-    "@testing-library/svelte": "^5.2.3",
-    "@types/node": "^24.5.2",
-    "@vitest/ui": "^3.2.4",
-    "jsdom": "^27.0.0",
-    "np": "^10.2.0",
-    "rollup": "^4.51.0",
-    "rollup-plugin-svelte": "^7.2.3",
-    "svelte": "^5.39.2",
-    "svelte-preprocess": "^6.0.3",
-    "tslib": "^2.8.1",
-    "typescript": "^5.7.2",
-    "vite": "^7.1.6",
-    "vitest": "^3.2.4"
-  },
-  "peerDependencies": {
-    "svelte": "^4.0.0 || ^5.0.0"
-  },
-  "module": "lib/index.mjs",
-  "main": "lib/index.js",
-  "types": "./lib/index.d.ts",
-  "exports": {
-    ".": {
-      "types": "./lib/index.d.ts",
-      "svelte": "./src/index.ts",
-      "import": "./lib/index.mjs",
-      "require": "./lib/index.js"
-    }
-  },
-  "files": [
-    "src/",
-    "!src/__tests__/**/*",
-    "!src/__fixtures__/**/*",
-    "lib/",
-    "!lib/**/*.map"
-  ],
   "keywords": [
-    "svelte",
-    "frappe-charts",
-    "svelte-component",
-    "svg-charts",
     "charting-library",
-    "charts"
+    "charts",
+    "frappe-charts",
+    "svelte",
+    "svelte-component",
+    "svg-charts"
   ],
+  "homepage": "https://github.com/himynameisdave/svelte-frappe-charts#readme",
+  "bugs": {
+    "url": "https://github.com/himynameisdave/svelte-frappe-charts/issues"
+  },
+  "license": "MIT",
   "author": {
-    "email": "d@velunny.com",
     "name": "himynameisdave",
+    "email": "d@velunny.com",
     "url": "http://himynameisdave.com/"
   },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/himynameisdave/svelte-frappe-charts.git"
   },
-  "homepage": "https://github.com/himynameisdave/svelte-frappe-charts#readme",
-  "license": "MIT",
-  "sideEffects": false,
-  "private": false
+  "files": [
+    "dist",
+    "!dist/**/*.test.*"
+  ],
+  "type": "module",
+  "sideEffects": [
+    "**/*.css",
+    "./dist/compiled/*.js"
+  ],
+  "types": "./dist/index.d.ts",
+  "svelte": "./dist/index.js",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "svelte": "./dist/index.js",
+      "browser": "./dist/compiled/client.js",
+      "default": "./dist/compiled/server.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "build": "svelte-kit sync && svelte-package && vite build -c vite.bundle.config.ts && vite build -c vite.bundle.config.ts --ssr && publint --strict",
+    "check": "svelte-kit sync && bun scripts/check.ts",
+    "check:watch": "svelte-kit sync && bun scripts/check.ts --watch",
+    "dev": "svelte-kit sync && vite dev",
+    "format": "bun fmt",
+    "format:check": "bun fmt --check",
+    "lint": "oxlint -c oxlint.config.ts --deny-warnings --report-unused-disable-directives --type-aware --tsconfig ./tsconfig.json",
+    "lint:fix": "oxlint -c oxlint.config.ts --fix --deny-warnings --report-unused-disable-directives --type-aware --tsconfig ./tsconfig.json",
+    "prepare": "husky",
+    "test": "vitest run",
+    "test:package": "bun scripts/test-package.ts",
+    "test:unit": "vitest run --project node",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "frappe-charts": "^2.3.0"
+  },
+  "devDependencies": {
+    "@himynameisdave/oxfmt-config": "~1.1.0",
+    "@himynameisdave/oxlint-config": "~2.4.0",
+    "@sveltejs/kit": "^3.4.1",
+    "@sveltejs/package": "^3.0.3",
+    "@sveltejs/vite-plugin-svelte": "^7.3.2",
+    "@types/bun": "^1.4.5",
+    "@types/node": "^22.19.0",
+    "@typescript/native": "npm:typescript@^7.0.2",
+    "@vitest/browser-playwright": "^5.1.2",
+    "husky": "^9.1.7",
+    "lint-staged": "^17.6.1",
+    "oxfmt": "^0.81.0",
+    "oxlint": "^1.96.0",
+    "oxlint-tsgolint": "^7.0.2009",
+    "playwright": "^1.65.2",
+    "publint": "^0.3.25",
+    "svelte": "^5.59.2",
+    "svelte-check": "^4.7.9",
+    "typescript": "^6.0.3",
+    "vite": "^8.4.1",
+    "vitest": "^5.1.2",
+    "vitest-browser-svelte": "^3.1.0"
+  },
+  "peerDependencies": {
+    "svelte": "^5.0.0"
+  },
+  "lint-staged": {
+    "*.{ts,js,svelte,css,html,json,yaml,yml,md}": "bun fmt",
+    "*.{ts,js,svelte}": "oxlint -c oxlint.config.ts --deny-warnings",
+    "*": "bun scripts/check-staged.ts"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "packageManager": "bun@1.4.4"
 }

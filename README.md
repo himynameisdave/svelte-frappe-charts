@@ -22,7 +22,6 @@
 
 ---
 
-
 Makes it easy to use [frappe-charts](https://frappe.io/charts) in your [Svelte](https://svelte.dev/) project.
 
 ### Installation
@@ -47,13 +46,16 @@ Use the chart in your Svelte project with ease:
     labels: ['Sun', 'Mon', 'Tues', 'Wed', 'Thurs', 'Fri', 'Sat'],
     datasets: [
       {
-        values: [10, 12, 3, 9, 8, 15, 9]
-      }
-    ]
+        values: [10, 12, 3, 9, 8, 15, 9],
+      },
+    ],
   };
 </script>
 
-<Chart data={data} type="line" />
+<Chart
+  {data}
+  type="line"
+/>
 ```
 
 The component API directly matches the [the configuration of `frappe-charts`](https://frappe.io/charts/docs/reference/configuration).
@@ -76,9 +78,9 @@ Add a data point to the chart, increasing the length of the dataset.
     labels: ['Sun', 'Mon', 'Tues', 'Wed', 'Thurs', 'Fri', 'Sat'],
     datasets: [
       {
-        values: [10, 12, 3, 9, 8, 15, 9]
-      }
-    ]
+        values: [10, 12, 3, 9, 8, 15, 9],
+      },
+    ],
   };
 
   let chartRef;
@@ -88,7 +90,11 @@ Add a data point to the chart, increasing the length of the dataset.
   }
 </script>
 
-<Chart data={data} type="line" bind:this={chartRef} />
+<Chart
+  {data}
+  type="line"
+  bind:this={chartRef}
+/>
 
 <button on:click={addDataPoint}>Add data point</button>
 ```
@@ -107,9 +113,9 @@ Remove a data point from the chart, reducing the length of the dataset.
     labels: ['Sun', 'Mon', 'Tues', 'Wed', 'Thurs', 'Fri', 'Sat'],
     datasets: [
       {
-        values: [10, 12, 3, 9, 8, 15, 9]
-      }
-    ]
+        values: [10, 12, 3, 9, 8, 15, 9],
+      },
+    ],
   };
 
   let chartRef;
@@ -119,7 +125,11 @@ Remove a data point from the chart, reducing the length of the dataset.
   }
 </script>
 
-<Chart data={data} type="line" bind:this={chartRef} />
+<Chart
+  {data}
+  type="line"
+  bind:this={chartRef}
+/>
 
 <button on:click={removeDataPoint}>Remove data point</button>
 ```
@@ -138,9 +148,9 @@ Update the entire data, including annotations, by passing the entire new data ob
     labels: ['Sun', 'Mon', 'Tues', 'Wed', 'Thurs', 'Fri', 'Sat'],
     datasets: [
       {
-        values: [10, 12, 3, 9, 8, 15, 9]
-      }
-    ]
+        values: [10, 12, 3, 9, 8, 15, 9],
+      },
+    ],
   };
 
   let chartRef;
@@ -150,14 +160,18 @@ Update the entire data, including annotations, by passing the entire new data ob
       labels: ['Friday', 'Saturday', 'Sunday'],
       datasets: [
         {
-          values: [300, 380, 275]
-        }
-      ]
+          values: [300, 380, 275],
+        },
+      ],
     };
   }
 </script>
 
-<Chart data={data} type="line" bind:this={chartRef} />
+<Chart
+  {data}
+  type="line"
+  bind:this={chartRef}
+/>
 
 <button on:click={updateData}>Update Chart</button>
 ```
@@ -169,24 +183,44 @@ Once it is set, the `data-select` event is propagated and can be handled in Svel
 
 ```svelte
 <script>
-  import Chart from "svelte-frappe-charts";
+  import Chart from 'svelte-frappe-charts';
 
   let data = {
-    labels: [ "Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun", "Mon" ],
-    datasets: [
-      { values: [ 300, 250, 720, 560, 370, 610, 690, 410, 370, 480, 620, 260, 170, 510, 630, 710 ] },
+    labels: [
+      'Sun',
+      'Mon',
+      'Tue',
+      'Wed',
+      'Thu',
+      'Fri',
+      'Sat',
+      'Sun',
+      'Mon',
+      'Tue',
+      'Wed',
+      'Thu',
+      'Fri',
+      'Sat',
+      'Sun',
+      'Mon',
     ],
+    datasets: [{ values: [300, 250, 720, 560, 370, 610, 690, 410, 370, 480, 620, 260, 170, 510, 630, 710] }],
   };
 
   const onDataSelect = (event) => {
-    console.log("Data select event fired!", event);
+    console.log('Data select event fired!', event);
     selected = event;
   };
   let selected;
 </script>
 
 <h1>Svelte Frappe charts navigation demo</h1>
-<Chart {data} on:data-select={onDataSelect} isNavigable type="bar" />
+<Chart
+  {data}
+  on:data-select={onDataSelect}
+  isNavigable
+  type="bar"
+/>
 ```
 
 ### Exporting charts
@@ -201,10 +235,12 @@ You can easily export a chart ([see Exporting](https://frappe.io/charts/docs/exp
   const onExport = () => chartRef.exportChart();
 </script>
 
-<Chart data={data} type="line" bind:this={chartRef} />
-<button on:click={onExport}>
-  Export
-</button>
+<Chart
+  {data}
+  type="line"
+  bind:this={chartRef}
+/>
+<button on:click={onExport}> Export </button>
 ```
 
 ### Contributing

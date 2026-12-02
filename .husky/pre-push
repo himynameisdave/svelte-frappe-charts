@@ -1,0 +1,2 @@
+# CI runs the slower browser suite after push.
+bun run check && bun run test:unit
