@@ -56,7 +56,7 @@ jobs:
         with:
           bun-version: 1.4.4
 
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@v6
         with:
           node-version: 24
 
@@ -129,7 +129,7 @@ jobs:
           bun-version: 1.4.4
 
       # bun publish cannot do trusted publishing. Node 24 ships an npm new enough for it.
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@v6
         with:
           node-version: 24
           registry-url: https://registry.npmjs.org
