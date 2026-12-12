@@ -65,7 +65,7 @@
   },
   "devDependencies": {
     "@himynameisdave/oxfmt-config": "~1.1.0",
-    "@himynameisdave/oxlint-config": "~2.4.0",
+    "@himynameisdave/oxlint-config": "~2.5.0",
     "@sveltejs/kit": "^3.4.1",
     "@sveltejs/package": "^3.0.3",
     "@sveltejs/vite-plugin-svelte": "^7.3.2",
